@@ -6,6 +6,7 @@ import { AuthUser, LoginView } from './components/LoginView';
 import { MealsView } from './components/MealsView';
 import { OnboardingView } from './components/OnboardingView';
 import { ProfileView } from './components/ProfileView';
+import { ProgressView } from './components/ProgressView';
 import { ScannerView } from './components/ScannerView';
 import { TrackerView } from './components/TrackerView';
 import { WorkoutsView } from './components/WorkoutsView';
@@ -20,11 +21,15 @@ import { WORKOUT_SPLITS } from './data/workouts';
 import {
   FoodLogEntry,
   GoalType,
+  GroceryItem,
   MachineScanResult,
   Recipe,
+  SetLogEntry,
   TabId,
   UserProfile,
   WaterLogEntry,
+  WeightLogEntry,
+  WorkoutLogsByDate,
 } from './types';
 import {
   calculateMacroTargets,
@@ -33,6 +38,7 @@ import {
   loadFromStorage,
   pickRecommendedSplit,
   saveToStorage,
+  shiftDateKey,
   uid,
 } from './utils/storage';
 
@@ -60,6 +66,9 @@ interface UserDataState {
   foodLogs: FoodLogEntry[];
   waterLogs: WaterLogEntry[];
   completedByDate: Record<string, string[]>;
+  workoutLogs: WorkoutLogsByDate;
+  weightLogs: WeightLogEntry[];
+  groceryList: GroceryItem[];
   scanHistory: MachineScanResult[];
 }
 
@@ -100,12 +109,42 @@ function loadUserData(user: AuthUser): UserDataState {
     {}
   );
 
+  const workoutLogs = loadFromStorage<WorkoutLogsByDate>(
+    userStorageKey(user.email, 'workout_sets'),
+    {}
+  );
+
+  const weightLogs = loadFromStorage<WeightLogEntry[]>(
+    userStorageKey(user.email, 'weights'),
+    isDemo
+      ? [
+          { id: 'demo-w-1', date: shiftDateKey(getTodayKey(), -14), weightKg: 77.4, note: 'Starting weight' },
+          { id: 'demo-w-2', date: shiftDateKey(getTodayKey(), -7), weightKg: 76.7, note: 'Week 1 check-in' },
+          { id: 'demo-w-3', date: getTodayKey(), weightKg: 76.0, note: 'Morning weigh-in' },
+        ]
+      : []
+  );
+
+  const groceryList = loadFromStorage<GroceryItem[]>(
+    userStorageKey(user.email, 'grocery'),
+    []
+  );
+
   const scanHistory = loadFromStorage<MachineScanResult[]>(
     userStorageKey(user.email, 'scans'),
     []
   );
 
-  return { profile, foodLogs, waterLogs, completedByDate, scanHistory };
+  return {
+    profile,
+    foodLogs,
+    waterLogs,
+    completedByDate,
+    workoutLogs,
+    weightLogs,
+    groceryList,
+    scanHistory,
+  };
 }
 
 export const App: React.FC = () => {
@@ -113,6 +152,7 @@ export const App: React.FC = () => {
 
   const [authUser, setAuthUser] = useState<AuthUser | null>(loadInitialAuth);
   const [activeTab, setActiveTab] = useState<TabId>('dashboard');
+  const [trackerDate, setTrackerDate] = useState<string>(today);
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -125,9 +165,11 @@ export const App: React.FC = () => {
             foodLogs: [],
             waterLogs: [],
             completedByDate: {},
+            workoutLogs: {},
+            weightLogs: [],
+            groceryList: [],
             scanHistory: [],
           },
-    // Only compute initial state on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
@@ -138,11 +180,20 @@ export const App: React.FC = () => {
   const [completedByDate, setCompletedByDate] = useState<Record<string, string[]>>(
     initialData.completedByDate
   );
+  const [workoutLogs, setWorkoutLogs] = useState<WorkoutLogsByDate>(
+    initialData.workoutLogs
+  );
+  const [weightLogs, setWeightLogs] = useState<WeightLogEntry[]>(
+    initialData.weightLogs
+  );
+  const [groceryList, setGroceryList] = useState<GroceryItem[]>(
+    initialData.groceryList
+  );
   const [scanHistory, setScanHistory] = useState<MachineScanResult[]>(
     initialData.scanHistory
   );
 
-  // Persist per-user state whenever it changes
+  // Persist per-user state
   useEffect(() => {
     if (!authUser) return;
     saveToStorage(userStorageKey(authUser.email, 'profile'), profile);
@@ -165,6 +216,21 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     if (!authUser) return;
+    saveToStorage(userStorageKey(authUser.email, 'workout_sets'), workoutLogs);
+  }, [authUser, workoutLogs]);
+
+  useEffect(() => {
+    if (!authUser) return;
+    saveToStorage(userStorageKey(authUser.email, 'weights'), weightLogs);
+  }, [authUser, weightLogs]);
+
+  useEffect(() => {
+    if (!authUser) return;
+    saveToStorage(userStorageKey(authUser.email, 'grocery'), groceryList);
+  }, [authUser, groceryList]);
+
+  useEffect(() => {
+    if (!authUser) return;
     saveToStorage(userStorageKey(authUser.email, 'scans'), scanHistory);
   }, [authUser, scanHistory]);
 
@@ -182,8 +248,12 @@ export const App: React.FC = () => {
     setFoodLogs(loaded.foodLogs);
     setWaterLogs(loaded.waterLogs);
     setCompletedByDate(loaded.completedByDate);
+    setWorkoutLogs(loaded.workoutLogs);
+    setWeightLogs(loaded.weightLogs);
+    setGroceryList(loaded.groceryList);
     setScanHistory(loaded.scanHistory);
     setActiveTab('dashboard');
+    setTrackerDate(today);
     setSelectedRecipe(null);
 
     try {
@@ -205,6 +275,19 @@ export const App: React.FC = () => {
 
   const handleCompleteOnboarding = (updatedProfile: UserProfile) => {
     setProfile({ ...updatedProfile, onboardingCompleted: true });
+    // Seed initial weight check-in from onboarding if none exists yet
+    setWeightLogs((prev) =>
+      prev.length === 0
+        ? [
+            {
+              id: uid('weight'),
+              date: today,
+              weightKg: updatedProfile.weightKg,
+              note: 'Starting weight',
+            },
+          ]
+        : prev
+    );
     setActiveTab('dashboard');
     showToast(`Your personalized plan is ready, ${updatedProfile.name}!`);
   };
@@ -236,6 +319,15 @@ export const App: React.FC = () => {
     () => waterLogs.filter((entry) => entry.date === today),
     [waterLogs, today]
   );
+  const selectedDayFoods = useMemo(
+    () => foodLogs.filter((entry) => entry.date === trackerDate),
+    [foodLogs, trackerDate]
+  );
+  const selectedDayWater = useMemo(
+    () => waterLogs.filter((entry) => entry.date === trackerDate),
+    [waterLogs, trackerDate]
+  );
+
   const completedToday = completedByDate[today] ?? [];
 
   const suggestedRecipes = useMemo(() => {
@@ -253,11 +345,14 @@ export const App: React.FC = () => {
     [profile.goal, profile.experienceLevel]
   );
 
-  const handleAddFood = (entry: Omit<FoodLogEntry, 'id' | 'date' | 'time'>) => {
+  const handleAddFood = (
+    entry: Omit<FoodLogEntry, 'id' | 'date' | 'time'>,
+    date?: string
+  ) => {
     const next: FoodLogEntry = {
       ...entry,
       id: uid('food'),
-      date: today,
+      date: date ?? today,
       time: getCurrentTimeLabel(),
     };
     setFoodLogs((prev) => [...prev, next]);
@@ -268,22 +363,40 @@ export const App: React.FC = () => {
     setFoodLogs((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const handleLogRecipe = (recipe: Recipe) => {
-    handleAddFood({
-      name: recipe.name,
-      category: recipe.category,
-      calories: recipe.calories,
-      protein: recipe.protein,
-      carbs: recipe.carbs,
-      fat: recipe.fat,
-      recipeId: recipe.id,
-    });
+  const handleCopyYesterdayMeals = () => {
+    const yesterday = shiftDateKey(today, -1);
+    const yMeals = foodLogs.filter((f) => f.date === yesterday);
+    if (yMeals.length === 0) return;
+    const copies: FoodLogEntry[] = yMeals.map((m) => ({
+      ...m,
+      id: uid('food'),
+      date: today,
+      time: getCurrentTimeLabel(),
+    }));
+    setFoodLogs((prev) => [...prev, ...copies]);
+    showToast(`Copied ${copies.length} meal(s) from yesterday`);
   };
 
-  const handleAddWater = (amountMl: number) => {
+  const handleLogRecipe = (recipe: Recipe, servings = 1, date?: string) => {
+    const multLabel = servings === 1 ? '' : ` (${servings}×)`;
+    handleAddFood(
+      {
+        name: `${recipe.name}${multLabel}`,
+        category: recipe.category,
+        calories: Math.round(recipe.calories * servings),
+        protein: Math.round(recipe.protein * servings),
+        carbs: Math.round(recipe.carbs * servings),
+        fat: Math.round(recipe.fat * servings),
+        recipeId: recipe.id,
+      },
+      date
+    );
+  };
+
+  const handleAddWater = (amountMl: number, date?: string) => {
     const next: WaterLogEntry = {
       id: uid('water'),
-      date: today,
+      date: date ?? today,
       amountMl,
       time: getCurrentTimeLabel(),
     };
@@ -306,6 +419,105 @@ export const App: React.FC = () => {
     });
   };
 
+  const handleUpdateExerciseSets = (exerciseId: string, sets: SetLogEntry[]) => {
+    setWorkoutLogs((prev) => ({
+      ...prev,
+      [today]: {
+        ...(prev[today] ?? {}),
+        [exerciseId]: sets,
+      },
+    }));
+    const allDone = sets.length > 0 && sets.every((s) => s.completed);
+    setCompletedByDate((prev) => {
+      const current = prev[today] ?? [];
+      if (allDone && !current.includes(exerciseId)) {
+        return { ...prev, [today]: [...current, exerciseId] };
+      }
+      if (!allDone && current.includes(exerciseId)) {
+        return { ...prev, [today]: current.filter((id) => id !== exerciseId) };
+      }
+      return prev;
+    });
+  };
+
+  const handleAddWeight = (weightKg: number, note?: string) => {
+    const entry: WeightLogEntry = {
+      id: uid('weight'),
+      date: today,
+      weightKg,
+      note,
+    };
+    setWeightLogs((prev) => [...prev, entry]);
+    setProfile((prev) => ({ ...prev, weightKg }));
+    showToast(`Logged weight: ${weightKg} kg`);
+  };
+
+  const handleDeleteWeight = (id: string) => {
+    setWeightLogs((prev) => prev.filter((w) => w.id !== id));
+  };
+
+  const handleUpdateTargetWeight = (targetWeightKg: number | null) => {
+    setProfile((prev) => ({ ...prev, targetWeightKg }));
+    showToast(
+      targetWeightKg ? `Goal weight set to ${targetWeightKg} kg` : 'Goal weight cleared'
+    );
+  };
+
+  const handleAddRecipeToGrocery = (recipe: Recipe) => {
+    setGroceryList((prev) => {
+      const existingKeys = new Set(
+        prev.map((g) => `${g.item.toLowerCase()}::${g.recipeName.toLowerCase()}`)
+      );
+      const additions: GroceryItem[] = recipe.ingredients
+        .filter(
+          (ing) =>
+            !existingKeys.has(
+              `${ing.item.toLowerCase()}::${recipe.name.toLowerCase()}`
+            )
+        )
+        .map((ing) => ({
+          id: uid('groc'),
+          item: ing.item,
+          amount: ing.amount,
+          recipeName: recipe.name,
+          checked: false,
+        }));
+      return [...additions, ...prev];
+    });
+    showToast(`Added ${recipe.name} ingredients to Grocery List`);
+  };
+
+  const handleAddCustomGroceryItem = (item: string, amount: string) => {
+    setGroceryList((prev) => [
+      {
+        id: uid('groc'),
+        item,
+        amount,
+        recipeName: 'Custom',
+        checked: false,
+      },
+      ...prev,
+    ]);
+  };
+
+  const handleToggleGroceryItem = (id: string) => {
+    setGroceryList((prev) =>
+      prev.map((g) => (g.id === id ? { ...g, checked: !g.checked } : g))
+    );
+  };
+
+  const handleDeleteGroceryItem = (id: string) => {
+    setGroceryList((prev) => prev.filter((g) => g.id !== id));
+  };
+
+  const handleClearCheckedGrocery = () => {
+    setGroceryList((prev) => prev.filter((g) => !g.checked));
+  };
+
+  const handleClearAllGrocery = () => {
+    setGroceryList([]);
+  };
+
   const handleSaveScan = (result: MachineScanResult) => {
     const lightweight: MachineScanResult = { ...result, imageDataUrl: undefined };
     setScanHistory((prev) =>
@@ -326,6 +538,11 @@ export const App: React.FC = () => {
     setFoodLogs((prev) => prev.filter((f) => f.date !== today));
     setWaterLogs((prev) => prev.filter((w) => w.date !== today));
     setCompletedByDate((prev) => {
+      const copy = { ...prev };
+      delete copy[today];
+      return copy;
+    });
+    setWorkoutLogs((prev) => {
       const copy = { ...prev };
       delete copy[today];
       return copy;
@@ -371,8 +588,8 @@ export const App: React.FC = () => {
           suggestedRecipes={suggestedRecipes}
           recommendedSplit={recommendedSplit}
           completedExerciseIds={completedToday}
-          onAddWater={handleAddWater}
-          onLogRecipe={handleLogRecipe}
+          onAddWater={(ml) => handleAddWater(ml, today)}
+          onLogRecipe={(r) => handleLogRecipe(r, 1, today)}
           onNavigate={setActiveTab}
           onSelectRecipe={handleOpenRecipeFromDashboard}
         />
@@ -381,12 +598,19 @@ export const App: React.FC = () => {
       {activeTab === 'tracker' && (
         <TrackerView
           targets={targets}
-          todayFoods={todayFoods}
-          todayWater={todayWater}
+          dietPreference={profile.dietPreference}
+          selectedDate={trackerDate}
+          onChangeDate={setTrackerDate}
+          allFoodLogs={foodLogs}
+          dayFoods={selectedDayFoods}
+          dayWater={selectedDayWater}
+          recipes={RECIPES}
           onAddFood={handleAddFood}
           onDeleteFood={handleDeleteFood}
+          onCopyYesterdayMeals={handleCopyYesterdayMeals}
           onAddWater={handleAddWater}
           onDeleteWater={handleDeleteWater}
+          onLogRecipe={handleLogRecipe}
         />
       )}
 
@@ -397,7 +621,14 @@ export const App: React.FC = () => {
           activeDiet={profile.dietPreference}
           selectedRecipe={selectedRecipe}
           onSelectRecipe={setSelectedRecipe}
-          onLogRecipe={handleLogRecipe}
+          onLogRecipe={(r, servings) => handleLogRecipe(r, servings, today)}
+          groceryList={groceryList}
+          onAddRecipeToGrocery={handleAddRecipeToGrocery}
+          onAddCustomGroceryItem={handleAddCustomGroceryItem}
+          onToggleGroceryItem={handleToggleGroceryItem}
+          onDeleteGroceryItem={handleDeleteGroceryItem}
+          onClearCheckedGrocery={handleClearCheckedGrocery}
+          onClearAllGrocery={handleClearAllGrocery}
         />
       )}
 
@@ -405,8 +636,25 @@ export const App: React.FC = () => {
         <WorkoutsView
           recommendedSplitId={recommendedSplit.id}
           completedExerciseIds={completedToday}
+          workoutLogs={workoutLogs}
+          onUpdateExerciseSets={handleUpdateExerciseSets}
           onToggleExercise={handleToggleExercise}
           onNavigate={setActiveTab}
+        />
+      )}
+
+      {activeTab === 'progress' && (
+        <ProgressView
+          profile={profile}
+          targets={targets}
+          foodLogs={foodLogs}
+          waterLogs={waterLogs}
+          weightLogs={weightLogs}
+          workoutLogs={workoutLogs}
+          completedByDate={completedByDate}
+          onAddWeight={handleAddWeight}
+          onDeleteWeight={handleDeleteWeight}
+          onUpdateTargetWeight={handleUpdateTargetWeight}
         />
       )}
 

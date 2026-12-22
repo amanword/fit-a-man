@@ -16,6 +16,29 @@ export function getTodayKey(): string {
   return `${y}-${m}-${d}`;
 }
 
+export function shiftDateKey(dateKey: string, deltaDays: number): string {
+  const d = new Date(`${dateKey}T12:00:00`);
+  d.setDate(d.getDate() + deltaDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function getLastNDates(n: number, endDateKey?: string): string[] {
+  const end = endDateKey ?? getTodayKey();
+  const keys: string[] = [];
+  for (let i = n - 1; i >= 0; i--) {
+    keys.push(shiftDateKey(end, -i));
+  }
+  return keys;
+}
+
+export function getShortDayLabel(dateKey: string): string {
+  const d = new Date(`${dateKey}T12:00:00`);
+  return d.toLocaleDateString(undefined, { weekday: 'short' });
+}
+
 export function getCurrentTimeLabel(): string {
   return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }

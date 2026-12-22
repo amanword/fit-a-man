@@ -5,6 +5,7 @@ import {
   Flame,
   LayoutDashboard,
   LogOut,
+  TrendingUp,
   User,
   UtensilsCrossed,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ const NAV_ITEMS: { id: TabId; label: string; shortLabel: string; icon: React.Com
   { id: 'tracker', label: 'Calories & Water', shortLabel: 'Track', icon: Flame },
   { id: 'meals', label: 'Meals & Recipes', shortLabel: 'Meals', icon: UtensilsCrossed },
   { id: 'workouts', label: 'Gym Workouts', shortLabel: 'Gym', icon: Dumbbell },
+  { id: 'progress', label: 'Progress & Charts', shortLabel: 'Stats', icon: TrendingUp },
   { id: 'scanner', label: 'Machine Identifier', shortLabel: 'Scan', icon: Camera },
   { id: 'profile', label: 'Goals & Profile', shortLabel: 'Profile', icon: User },
 ];
@@ -174,7 +176,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Mobile Bottom Navigation */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-stone-200">
-        <div className="grid grid-cols-6 h-16 px-1">
+        <div className="grid grid-cols-7 h-16 px-0.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;

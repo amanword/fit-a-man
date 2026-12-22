@@ -15,12 +15,20 @@ export type ActivityLevel =
 
 export type MealCategory = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
-export type TabId = 'dashboard' | 'tracker' | 'meals' | 'workouts' | 'scanner' | 'profile';
+export type TabId =
+  | 'dashboard'
+  | 'tracker'
+  | 'meals'
+  | 'workouts'
+  | 'progress'
+  | 'scanner'
+  | 'profile';
 
 export interface UserProfile {
   name: string;
   age: number;
   weightKg: number;
+  targetWeightKg: number | null;
   heightCm: number;
   gender: Gender;
   activityLevel: ActivityLevel;
@@ -68,6 +76,30 @@ export interface CompletedExercise {
   date: string; // YYYY-MM-DD
   exerciseId: string;
   setsCompleted: number;
+}
+
+export interface SetLogEntry {
+  setNumber: number;
+  weightKg: number;
+  reps: number;
+  completed: boolean;
+}
+
+export type WorkoutLogsByDate = Record<string, Record<string, SetLogEntry[]>>;
+
+export interface WeightLogEntry {
+  id: string;
+  date: string; // YYYY-MM-DD
+  weightKg: number;
+  note?: string;
+}
+
+export interface GroceryItem {
+  id: string;
+  item: string;
+  amount: string;
+  recipeName: string;
+  checked: boolean;
 }
 
 export interface Recipe {
