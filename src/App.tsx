@@ -4,6 +4,7 @@ import { AppShell } from './components/AppShell';
 import { DashboardView } from './components/DashboardView';
 import { AuthUser, LoginView } from './components/LoginView';
 import { MealsView } from './components/MealsView';
+import { OnboardingView } from './components/OnboardingView';
 import { ProfileView } from './components/ProfileView';
 import { ScannerView } from './components/ScannerView';
 import { TrackerView } from './components/TrackerView';
@@ -11,6 +12,7 @@ import { WorkoutsView } from './components/WorkoutsView';
 import { RECIPES } from './data/recipes';
 import {
   DEFAULT_PROFILE,
+  DEMO_EMAIL,
   createSeedFoodLogs,
   createSeedWaterLogs,
 } from './data/seed';
@@ -29,29 +31,81 @@ import {
   getCurrentTimeLabel,
   getTodayKey,
   loadFromStorage,
+  pickRecommendedSplit,
   saveToStorage,
   uid,
 } from './utils/storage';
 
-const STORAGE_KEYS = {
-  auth: 'fitaman_auth_user_v1',
-  profile: 'fitaman_profile_v1',
-  foods: 'fitaman_foods_v1',
-  water: 'fitaman_water_v1',
-  completed: 'fitaman_completed_exercises_v1',
-  scans: 'fitaman_machine_scans_v1',
-};
+const AUTH_STORAGE_KEY = 'fitaman_auth_user_v1';
+
+function userStorageKey(email: string, section: string): string {
+  const safe = email.trim().toLowerCase().replace(/[^a-z0-9@._-]/g, '_');
+  return `fitaman_u_${safe}_${section}_v2`;
+}
 
 function loadInitialAuth(): AuthUser | null {
   try {
     const raw =
-      localStorage.getItem(STORAGE_KEYS.auth) ??
-      sessionStorage.getItem(STORAGE_KEYS.auth);
+      localStorage.getItem(AUTH_STORAGE_KEY) ??
+      sessionStorage.getItem(AUTH_STORAGE_KEY);
     if (!raw) return null;
     return JSON.parse(raw) as AuthUser;
   } catch {
     return null;
   }
+}
+
+interface UserDataState {
+  profile: UserProfile;
+  foodLogs: FoodLogEntry[];
+  waterLogs: WaterLogEntry[];
+  completedByDate: Record<string, string[]>;
+  scanHistory: MachineScanResult[];
+}
+
+function loadUserData(user: AuthUser): UserDataState {
+  const isDemo = user.email.trim().toLowerCase() === DEMO_EMAIL;
+  const fallbackProfile: UserProfile = {
+    ...DEFAULT_PROFILE,
+    name: user.name || DEFAULT_PROFILE.name,
+    goal: user.goal ?? DEFAULT_PROFILE.goal,
+    onboardingCompleted: isDemo,
+  };
+
+  const savedProfile = loadFromStorage<Partial<UserProfile> | null>(
+    userStorageKey(user.email, 'profile'),
+    null
+  );
+
+  const profile: UserProfile = savedProfile
+    ? {
+        ...fallbackProfile,
+        ...savedProfile,
+        name: savedProfile.name || user.name || DEFAULT_PROFILE.name,
+      }
+    : fallbackProfile;
+
+  const foodLogs = loadFromStorage<FoodLogEntry[]>(
+    userStorageKey(user.email, 'foods'),
+    isDemo ? createSeedFoodLogs() : []
+  );
+
+  const waterLogs = loadFromStorage<WaterLogEntry[]>(
+    userStorageKey(user.email, 'water'),
+    isDemo ? createSeedWaterLogs() : []
+  );
+
+  const completedByDate = loadFromStorage<Record<string, string[]>>(
+    userStorageKey(user.email, 'completed'),
+    {}
+  );
+
+  const scanHistory = loadFromStorage<MachineScanResult[]>(
+    userStorageKey(user.email, 'scans'),
+    []
+  );
+
+  return { profile, foodLogs, waterLogs, completedByDate, scanHistory };
 }
 
 export const App: React.FC = () => {
@@ -62,27 +116,57 @@ export const App: React.FC = () => {
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const [profile, setProfile] = useState<UserProfile>(() =>
-    loadFromStorage<UserProfile>(STORAGE_KEYS.profile, DEFAULT_PROFILE)
-  );
-  const [foodLogs, setFoodLogs] = useState<FoodLogEntry[]>(() =>
-    loadFromStorage<FoodLogEntry[]>(STORAGE_KEYS.foods, createSeedFoodLogs())
-  );
-  const [waterLogs, setWaterLogs] = useState<WaterLogEntry[]>(() =>
-    loadFromStorage<WaterLogEntry[]>(STORAGE_KEYS.water, createSeedWaterLogs())
-  );
-  const [completedByDate, setCompletedByDate] = useState<Record<string, string[]>>(() =>
-    loadFromStorage<Record<string, string[]>>(STORAGE_KEYS.completed, {})
-  );
-  const [scanHistory, setScanHistory] = useState<MachineScanResult[]>(() =>
-    loadFromStorage<MachineScanResult[]>(STORAGE_KEYS.scans, [])
+  const initialData = useMemo(
+    () =>
+      authUser
+        ? loadUserData(authUser)
+        : {
+            profile: DEFAULT_PROFILE,
+            foodLogs: [],
+            waterLogs: [],
+            completedByDate: {},
+            scanHistory: [],
+          },
+    // Only compute initial state on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
   );
 
-  useEffect(() => saveToStorage(STORAGE_KEYS.profile, profile), [profile]);
-  useEffect(() => saveToStorage(STORAGE_KEYS.foods, foodLogs), [foodLogs]);
-  useEffect(() => saveToStorage(STORAGE_KEYS.water, waterLogs), [waterLogs]);
-  useEffect(() => saveToStorage(STORAGE_KEYS.completed, completedByDate), [completedByDate]);
-  useEffect(() => saveToStorage(STORAGE_KEYS.scans, scanHistory), [scanHistory]);
+  const [profile, setProfile] = useState<UserProfile>(initialData.profile);
+  const [foodLogs, setFoodLogs] = useState<FoodLogEntry[]>(initialData.foodLogs);
+  const [waterLogs, setWaterLogs] = useState<WaterLogEntry[]>(initialData.waterLogs);
+  const [completedByDate, setCompletedByDate] = useState<Record<string, string[]>>(
+    initialData.completedByDate
+  );
+  const [scanHistory, setScanHistory] = useState<MachineScanResult[]>(
+    initialData.scanHistory
+  );
+
+  // Persist per-user state whenever it changes
+  useEffect(() => {
+    if (!authUser) return;
+    saveToStorage(userStorageKey(authUser.email, 'profile'), profile);
+  }, [authUser, profile]);
+
+  useEffect(() => {
+    if (!authUser) return;
+    saveToStorage(userStorageKey(authUser.email, 'foods'), foodLogs);
+  }, [authUser, foodLogs]);
+
+  useEffect(() => {
+    if (!authUser) return;
+    saveToStorage(userStorageKey(authUser.email, 'water'), waterLogs);
+  }, [authUser, waterLogs]);
+
+  useEffect(() => {
+    if (!authUser) return;
+    saveToStorage(userStorageKey(authUser.email, 'completed'), completedByDate);
+  }, [authUser, completedByDate]);
+
+  useEffect(() => {
+    if (!authUser) return;
+    saveToStorage(userStorageKey(authUser.email, 'scans'), scanHistory);
+  }, [authUser, scanHistory]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -91,26 +175,42 @@ export const App: React.FC = () => {
 
   const handleAuthenticated = (user: AuthUser) => {
     const cleanUser: AuthUser = { name: user.name, email: user.email };
+    const loaded = loadUserData(user);
+
     setAuthUser(cleanUser);
+    setProfile(loaded.profile);
+    setFoodLogs(loaded.foodLogs);
+    setWaterLogs(loaded.waterLogs);
+    setCompletedByDate(loaded.completedByDate);
+    setScanHistory(loaded.scanHistory);
+    setActiveTab('dashboard');
+    setSelectedRecipe(null);
+
     try {
       if (sessionStorage.getItem('fitaman_session_only') === '1') {
-        sessionStorage.setItem(STORAGE_KEYS.auth, JSON.stringify(cleanUser));
-        localStorage.removeItem(STORAGE_KEYS.auth);
+        sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(cleanUser));
+        localStorage.removeItem(AUTH_STORAGE_KEY);
       } else {
-        localStorage.setItem(STORAGE_KEYS.auth, JSON.stringify(cleanUser));
-        sessionStorage.removeItem(STORAGE_KEYS.auth);
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(cleanUser));
+        sessionStorage.removeItem(AUTH_STORAGE_KEY);
       }
     } catch {
       // ignore storage errors
     }
-    setProfile((prev) => ({
-      ...prev,
-      name: user.name || prev.name,
-      goal: user.goal ?? prev.goal,
-      customCalorieTarget: user.goal ? null : prev.customCalorieTarget,
-    }));
+
+    if (loaded.profile.onboardingCompleted) {
+      showToast(`Welcome back, ${loaded.profile.name}!`);
+    }
+  };
+
+  const handleCompleteOnboarding = (updatedProfile: UserProfile) => {
+    setProfile({ ...updatedProfile, onboardingCompleted: true });
     setActiveTab('dashboard');
-    showToast(`Welcome to Fit-A-Man, ${user.name}!`);
+    showToast(`Your personalized plan is ready, ${updatedProfile.name}!`);
+  };
+
+  const handleRetakeOnboarding = () => {
+    setProfile((prev) => ({ ...prev, onboardingCompleted: false }));
   };
 
   const handleLogout = () => {
@@ -118,8 +218,8 @@ export const App: React.FC = () => {
     setSelectedRecipe(null);
     setActiveTab('dashboard');
     try {
-      localStorage.removeItem(STORAGE_KEYS.auth);
-      sessionStorage.removeItem(STORAGE_KEYS.auth);
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+      sessionStorage.removeItem(AUTH_STORAGE_KEY);
       sessionStorage.removeItem('fitaman_session_only');
     } catch {
       // ignore storage errors
@@ -138,16 +238,19 @@ export const App: React.FC = () => {
   );
   const completedToday = completedByDate[today] ?? [];
 
-  const suggestedRecipes = useMemo(
-    () => RECIPES.filter((r) => r.goalFit.includes(profile.goal)),
-    [profile.goal]
-  );
+  const suggestedRecipes = useMemo(() => {
+    const byDiet = RECIPES.filter((r) => {
+      if (profile.dietPreference === 'veg') return r.diet === 'veg';
+      if (profile.dietPreference === 'non-veg') return r.diet === 'non-veg';
+      return true;
+    });
+    const byGoalAndDiet = byDiet.filter((r) => r.goalFit.includes(profile.goal));
+    return byGoalAndDiet.length > 0 ? byGoalAndDiet : byDiet;
+  }, [profile.goal, profile.dietPreference]);
 
   const recommendedSplit = useMemo(
-    () =>
-      WORKOUT_SPLITS.find((s) => s.goalFit.includes(profile.goal)) ??
-      WORKOUT_SPLITS[0],
-    [profile.goal]
+    () => pickRecommendedSplit(WORKOUT_SPLITS, profile.goal, profile.experienceLevel),
+    [profile.goal, profile.experienceLevel]
   );
 
   const handleAddFood = (entry: Omit<FoodLogEntry, 'id' | 'date' | 'time'>) => {
@@ -204,9 +307,10 @@ export const App: React.FC = () => {
   };
 
   const handleSaveScan = (result: MachineScanResult) => {
-    // Strip large image data URLs when saving history to keep localStorage lightweight
     const lightweight: MachineScanResult = { ...result, imageDataUrl: undefined };
-    setScanHistory((prev) => [lightweight, ...prev.filter((s) => s.id !== result.id)].slice(0, 12));
+    setScanHistory((prev) =>
+      [lightweight, ...prev.filter((s) => s.id !== result.id)].slice(0, 12)
+    );
   };
 
   const handleQuickGoalChange = (goal: GoalType) => {
@@ -238,6 +342,15 @@ export const App: React.FC = () => {
     return <LoginView onAuthenticated={handleAuthenticated} />;
   }
 
+  if (!profile.onboardingCompleted) {
+    return (
+      <OnboardingView
+        profile={profile}
+        onComplete={handleCompleteOnboarding}
+      />
+    );
+  }
+
   return (
     <AppShell
       activeTab={activeTab}
@@ -251,6 +364,7 @@ export const App: React.FC = () => {
       {activeTab === 'dashboard' && (
         <DashboardView
           goal={profile.goal}
+          dietPreference={profile.dietPreference}
           targets={targets}
           todayFoods={todayFoods}
           todayWater={todayWater}
@@ -280,6 +394,7 @@ export const App: React.FC = () => {
         <MealsView
           recipes={RECIPES}
           activeGoal={profile.goal}
+          activeDiet={profile.dietPreference}
           selectedRecipe={selectedRecipe}
           onSelectRecipe={setSelectedRecipe}
           onLogRecipe={handleLogRecipe}
@@ -288,6 +403,7 @@ export const App: React.FC = () => {
 
       {activeTab === 'workouts' && (
         <WorkoutsView
+          recommendedSplitId={recommendedSplit.id}
           completedExerciseIds={completedToday}
           onToggleExercise={handleToggleExercise}
           onNavigate={setActiveTab}
@@ -310,6 +426,7 @@ export const App: React.FC = () => {
           targets={targets}
           onUpdateProfile={setProfile}
           onResetToday={handleResetToday}
+          onRetakeOnboarding={handleRetakeOnboarding}
           onLogout={handleLogout}
         />
       )}

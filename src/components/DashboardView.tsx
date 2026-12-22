@@ -10,6 +10,7 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import {
+  DietPreference,
   FoodLogEntry,
   GoalType,
   MacroTargets,
@@ -18,10 +19,11 @@ import {
   WaterLogEntry,
   WorkoutSplit,
 } from '../types';
-import { GOAL_META } from '../utils/storage';
+import { DIET_META, GOAL_META } from '../utils/storage';
 
 interface DashboardViewProps {
   goal: GoalType;
+  dietPreference: DietPreference;
   targets: MacroTargets;
   todayFoods: FoodLogEntry[];
   todayWater: WaterLogEntry[];
@@ -36,6 +38,7 @@ interface DashboardViewProps {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   goal,
+  dietPreference,
   targets,
   todayFoods,
   todayWater,
@@ -263,7 +266,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div>
             <h2 className="font-display font-bold text-xl text-stone-900 flex items-center gap-2">
               <UtensilsCrossed className="w-5 h-5 text-emerald-600" />
-              What to Eat Today ({GOAL_META[goal].label})
+              What to Eat Today ({GOAL_META[goal].label} • {DIET_META[dietPreference].short})
             </h2>
             <p className="text-sm text-stone-500">
               Curated meal prep ideas matched to your daily target of {targets.calories} kcal.
@@ -286,7 +289,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className={`h-2.5 bg-gradient-to-r ${recipe.accent}`} />
               <div className="p-5 flex-1 flex flex-col">
                 <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-stone-500 mb-1.5">
-                  <span>{recipe.category}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span>{recipe.category}</span>
+                    <span
+                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        recipe.diet === 'veg'
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'bg-rose-50 text-rose-700'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          recipe.diet === 'veg' ? 'bg-emerald-600' : 'bg-rose-600'
+                        }`}
+                      />
+                      {recipe.diet === 'veg' ? 'Veg' : 'Non-Veg'}
+                    </span>
+                  </div>
                   <span>{recipe.prepMinutes + recipe.cookMinutes} min</span>
                 </div>
                 <h3

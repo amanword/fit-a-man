@@ -1,4 +1,12 @@
-import { ActivityLevel, GoalType, MacroTargets, UserProfile } from '../types';
+import {
+  ActivityLevel,
+  DietPreference,
+  ExperienceLevel,
+  GoalType,
+  MacroTargets,
+  UserProfile,
+  WorkoutSplit,
+} from '../types';
 
 export function getTodayKey(): string {
   const now = new Date();
@@ -36,6 +44,66 @@ export const ACTIVITY_LABELS: Record<ActivityLevel, string> = {
   active: 'Active (6–7 hard training days/week)',
   athlete: 'Athlete (twice daily / physical job)',
 };
+
+export const DIET_META: Record<
+  DietPreference,
+  { label: string; short: string; description: string }
+> = {
+  veg: {
+    label: 'Vegetarian (Veg)',
+    short: 'Veg',
+    description: 'Plant & dairy protein meals only (paneer, tofu, lentils, oats, Greek yogurt).',
+  },
+  'non-veg': {
+    label: 'Non-Vegetarian',
+    short: 'Non-Veg',
+    description: 'Includes lean meats, poultry, fish, and eggs alongside balanced sides.',
+  },
+  both: {
+    label: 'Both (Veg & Non-Veg)',
+    short: 'Veg + Non-Veg',
+    description: 'Full access to both vegetarian and non-vegetarian high-protein recipes.',
+  },
+};
+
+export const EXPERIENCE_META: Record<
+  ExperienceLevel,
+  { label: string; description: string }
+> = {
+  beginner: {
+    label: 'Beginner',
+    description: 'New to the gym or returning after a break — guided machines & clear form.',
+  },
+  intermediate: {
+    label: 'Intermediate',
+    description: 'Comfortable with free weights & machines, training 3–5 days/week.',
+  },
+  advanced: {
+    label: 'Advanced',
+    description: 'Experienced lifter focused on progressive overload and structured splits.',
+  },
+};
+
+export function pickRecommendedSplit(
+  splits: WorkoutSplit[],
+  goal: GoalType,
+  experience: ExperienceLevel
+): WorkoutSplit {
+  if (experience === 'beginner') {
+    if (goal === 'loss') {
+      return splits.find((s) => s.id === 'split-fat-loss') ?? splits[0];
+    }
+    return splits.find((s) => s.id === 'split-beginner') ?? splits[0];
+  }
+  if (goal === 'loss') {
+    return splits.find((s) => s.id === 'split-fat-loss') ?? splits[0];
+  }
+  return (
+    splits.find(
+      (s) => s.goalFit.includes(goal) && s.experienceFit.includes(experience)
+    ) ?? splits[0]
+  );
+}
 
 export const GOAL_META: Record<
   GoalType,

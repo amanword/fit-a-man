@@ -8,12 +8,17 @@ export const DEFAULT_PROFILE: UserProfile = {
   heightCm: 178,
   gender: 'male',
   activityLevel: 'moderate',
+  experienceLevel: 'intermediate',
+  dietPreference: 'both',
   goal: 'maintain',
+  onboardingCompleted: false,
   customCalorieTarget: null,
   customWaterTargetMl: null,
   visionProvider: 'demo',
   visionApiKey: '',
 };
+
+export const DEMO_EMAIL = 'alex@fitaman.app';
 
 export function createSeedFoodLogs(): FoodLogEntry[] {
   const today = getTodayKey();

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChefHat,
   Clock,
@@ -9,12 +9,13 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { GoalType, MealCategory, Recipe } from '../types';
-import { GOAL_META } from '../utils/storage';
+import { DietPreference, GoalType, MealCategory, Recipe } from '../types';
+import { DIET_META, GOAL_META } from '../utils/storage';
 
 interface MealsViewProps {
   recipes: Recipe[];
   activeGoal: GoalType;
+  activeDiet: DietPreference;
   selectedRecipe: Recipe | null;
   onSelectRecipe: (recipe: Recipe | null) => void;
   onLogRecipe: (recipe: Recipe) => void;
@@ -23,19 +24,31 @@ interface MealsViewProps {
 export const MealsView: React.FC<MealsViewProps> = ({
   recipes,
   activeGoal,
+  activeDiet,
   selectedRecipe,
   onSelectRecipe,
   onLogRecipe,
 }) => {
   const [goalFilter, setGoalFilter] = useState<GoalType | 'all'>(activeGoal);
+  const [dietFilter, setDietFilter] = useState<DietPreference>(activeDiet);
   const [categoryFilter, setCategoryFilter] = useState<MealCategory | 'all'>('all');
   const [search, setSearch] = useState('');
   const [prepOnly, setPrepOnly] = useState(false);
+
+  useEffect(() => {
+    setGoalFilter(activeGoal);
+  }, [activeGoal]);
+
+  useEffect(() => {
+    setDietFilter(activeDiet);
+  }, [activeDiet]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return recipes.filter((r) => {
       if (goalFilter !== 'all' && !r.goalFit.includes(goalFilter)) return false;
+      if (dietFilter === 'veg' && r.diet !== 'veg') return false;
+      if (dietFilter === 'non-veg' && r.diet !== 'non-veg') return false;
       if (categoryFilter !== 'all' && r.category !== categoryFilter) return false;
       if (prepOnly && !r.mealPrepFriendly) return false;
       if (
@@ -48,7 +61,7 @@ export const MealsView: React.FC<MealsViewProps> = ({
       }
       return true;
     });
-  }, [recipes, goalFilter, categoryFilter, search, prepOnly]);
+  }, [recipes, goalFilter, dietFilter, categoryFilter, search, prepOnly]);
 
   return (
     <div className="space-y-6 animate-fade-in-up">
@@ -62,10 +75,13 @@ export const MealsView: React.FC<MealsViewProps> = ({
           </p>
         </div>
         <button
-          onClick={() => setGoalFilter(activeGoal)}
+          onClick={() => {
+            setGoalFilter(activeGoal);
+            setDietFilter(activeDiet);
+          }}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold cursor-pointer self-start sm:self-auto"
         >
-          <Sparkles className="w-3.5 h-3.5" /> Match My Goal ({GOAL_META[activeGoal].label})
+          <Sparkles className="w-3.5 h-3.5" /> Match My Plan ({GOAL_META[activeGoal].short} • {DIET_META[activeDiet].short})
         </button>
       </div>
 
@@ -113,6 +129,38 @@ export const MealsView: React.FC<MealsViewProps> = ({
           ))}
 
           <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 ml-2 mr-1">
+            Diet:
+          </span>
+          {(['both', 'veg', 'non-veg'] as DietPreference[]).map((d) => (
+            <button
+              key={d}
+              onClick={() => setDietFilter(d)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                dietFilter === d
+                  ? d === 'veg'
+                    ? 'bg-emerald-600 text-white'
+                    : d === 'non-veg'
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-stone-900 text-white'
+                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+              }`}
+            >
+              {d !== 'both' && (
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    dietFilter === d
+                      ? 'bg-white'
+                      : d === 'veg'
+                      ? 'bg-emerald-600'
+                      : 'bg-rose-600'
+                  }`}
+                />
+              )}
+              {d === 'both' ? 'All Diets' : d === 'veg' ? 'Veg' : 'Non-Veg'}
+            </button>
+          ))}
+
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400 ml-2 mr-1">
             Meal:
           </span>
           {(['all', 'breakfast', 'lunch', 'dinner', 'snack'] as const).map((cat) => (
@@ -151,9 +199,25 @@ export const MealsView: React.FC<MealsViewProps> = ({
             >
               <div className={`h-24 bg-gradient-to-br ${recipe.accent} p-4 flex flex-col justify-between text-white`}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-xs text-[11px] font-semibold capitalize">
-                    {recipe.category}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-xs text-[11px] font-semibold capitalize">
+                      {recipe.category}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        recipe.diet === 'veg'
+                          ? 'bg-emerald-950/60 text-emerald-200'
+                          : 'bg-rose-950/60 text-rose-200'
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          recipe.diet === 'veg' ? 'bg-emerald-400' : 'bg-rose-400'
+                        }`}
+                      />
+                      {recipe.diet === 'veg' ? 'VEG' : 'NON-VEG'}
+                    </span>
+                  </div>
                   <span className="inline-flex items-center gap-1 text-xs font-semibold">
                     <Flame className="w-3.5 h-3.5" /> {recipe.calories} kcal
                   </span>

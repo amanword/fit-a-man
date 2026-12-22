@@ -16,17 +16,23 @@ import { EXERCISES, WORKOUT_SPLITS } from '../data/workouts';
 import { TabId } from '../types';
 
 interface WorkoutsViewProps {
+  recommendedSplitId: string;
   completedExerciseIds: string[];
   onToggleExercise: (exerciseId: string) => void;
   onNavigate: (tab: TabId) => void;
 }
 
 export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
+  recommendedSplitId,
   completedExerciseIds,
   onToggleExercise,
   onNavigate,
 }) => {
-  const [selectedSplitId, setSelectedSplitId] = useState(WORKOUT_SPLITS[0].id);
+  const [selectedSplitId, setSelectedSplitId] = useState(recommendedSplitId);
+  useEffect(() => {
+    setSelectedSplitId(recommendedSplitId);
+    setSelectedDayIdx(0);
+  }, [recommendedSplitId]);
   const split = WORKOUT_SPLITS.find((s) => s.id === selectedSplitId) ?? WORKOUT_SPLITS[0];
   const [selectedDayIdx, setSelectedDayIdx] = useState(0);
   const day = split.days[selectedDayIdx] ?? split.days[0];
@@ -101,14 +107,27 @@ export const WorkoutsView: React.FC<WorkoutsViewProps> = ({
               }`}
             >
               <div className="flex items-center justify-between gap-2 mb-2">
-                <span
-                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                    active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-stone-100 text-stone-600'
-                  }`}
-                >
-                  {item.level}
-                </span>
-                <span className={`text-xs ${active ? 'text-stone-300' : 'text-stone-500'}`}>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span
+                    className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                      active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-stone-100 text-stone-600'
+                    }`}
+                  >
+                    {item.level}
+                  </span>
+                  {item.id === recommendedSplitId && (
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        active
+                          ? 'bg-emerald-500 text-stone-950'
+                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      }`}
+                    >
+                      Recommended
+                    </span>
+                  )}
+                </div>
+                <span className={`text-xs shrink-0 ${active ? 'text-stone-300' : 'text-stone-500'}`}>
                   {item.daysPerWeek} days/wk
                 </span>
               </div>

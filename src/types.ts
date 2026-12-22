@@ -1,5 +1,9 @@
 export type GoalType = 'loss' | 'maintain' | 'gain';
 
+export type DietPreference = 'veg' | 'non-veg' | 'both';
+
+export type ExperienceLevel = 'beginner' | 'intermediate' | 'advanced';
+
 export type Gender = 'male' | 'female' | 'other';
 
 export type ActivityLevel =
@@ -20,7 +24,10 @@ export interface UserProfile {
   heightCm: number;
   gender: Gender;
   activityLevel: ActivityLevel;
+  experienceLevel: ExperienceLevel;
+  dietPreference: DietPreference;
   goal: GoalType;
+  onboardingCompleted: boolean;
   customCalorieTarget: number | null;
   customWaterTargetMl: number | null;
   visionProvider: 'demo' | 'gemini' | 'openai';
@@ -67,6 +74,7 @@ export interface Recipe {
   id: string;
   name: string;
   category: MealCategory;
+  diet: 'veg' | 'non-veg';
   goalFit: GoalType[];
   calories: number;
   protein: number;
@@ -112,6 +120,7 @@ export interface WorkoutSplit {
   id: string;
   name: string;
   level: string;
+  experienceFit: ExperienceLevel[];
   daysPerWeek: number;
   summary: string;
   goalFit: GoalType[];

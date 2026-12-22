@@ -1,7 +1,15 @@
 import React, { useState } from 'react';
-import { Calculator, Check, KeyRound, LogOut, RotateCcw, Shield, Target } from 'lucide-react';
-import { ActivityLevel, Gender, GoalType, MacroTargets, UserProfile } from '../types';
-import { ACTIVITY_LABELS, GOAL_META } from '../utils/storage';
+import { Calculator, Check, KeyRound, LogOut, RotateCcw, Shield, Sparkles, Target } from 'lucide-react';
+import {
+  ActivityLevel,
+  DietPreference,
+  ExperienceLevel,
+  Gender,
+  GoalType,
+  MacroTargets,
+  UserProfile,
+} from '../types';
+import { ACTIVITY_LABELS, DIET_META, EXPERIENCE_META, GOAL_META } from '../utils/storage';
 
 interface ProfileViewProps {
   profile: UserProfile;
@@ -9,6 +17,7 @@ interface ProfileViewProps {
   targets: MacroTargets;
   onUpdateProfile: (next: UserProfile) => void;
   onResetToday: () => void;
+  onRetakeOnboarding: () => void;
   onLogout: () => void;
 }
 
@@ -18,6 +27,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   targets,
   onUpdateProfile,
   onResetToday,
+  onRetakeOnboarding,
   onLogout,
 }) => {
   const [savedNotice, setSavedNotice] = useState(false);
@@ -192,6 +202,38 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 ))}
               </select>
             </div>
+            <div>
+              <label className="text-xs font-medium text-stone-600 block mb-1">
+                Diet Preference
+              </label>
+              <select
+                value={profile.dietPreference}
+                onChange={(e) => update('dietPreference', e.target.value as DietPreference)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-stone-50 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
+              >
+                {(['veg', 'non-veg', 'both'] as DietPreference[]).map((d) => (
+                  <option key={d} value={d}>
+                    {DIET_META[d].label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-medium text-stone-600 block mb-1">
+                Gym Experience Level
+              </label>
+              <select
+                value={profile.experienceLevel}
+                onChange={(e) => update('experienceLevel', e.target.value as ExperienceLevel)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-stone-50 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
+              >
+                {(['beginner', 'intermediate', 'advanced'] as ExperienceLevel[]).map((exp) => (
+                  <option key={exp} value={exp}>
+                    {EXPERIENCE_META[exp].label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="pt-2 border-t border-stone-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -288,6 +330,24 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <div className="bg-white rounded-3xl border border-stone-200/80 p-6 flex items-center justify-between gap-4">
             <div>
               <h3 className="font-display font-bold text-base text-stone-900">
+                Personalization Questionnaire
+              </h3>
+              <p className="text-xs text-stone-500 mt-0.5">
+                Re-take the 5-step setup quiz to refresh your goal, diet, and workout plan.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onRetakeOnboarding}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-emerald-200 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold cursor-pointer shrink-0"
+            >
+              <Sparkles className="w-3.5 h-3.5" /> Re-take Quiz
+            </button>
+          </div>
+
+          <div className="bg-white rounded-3xl border border-stone-200/80 p-6 flex items-center justify-between gap-4">
+            <div>
+              <h3 className="font-display font-bold text-base text-stone-900">
                 Reset Today&apos;s Logs
               </h3>
               <p className="text-xs text-stone-500 mt-0.5">
@@ -300,6 +360,24 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold cursor-pointer shrink-0"
             >
               <RotateCcw className="w-3.5 h-3.5" /> Clear Today
+            </button>
+          </div>
+
+          <div className="bg-white rounded-3xl border border-stone-200/80 p-6 flex items-center justify-between gap-4">
+            <div>
+              <h3 className="font-display font-bold text-base text-stone-900">
+                Personalization Questionnaire
+              </h3>
+              <p className="text-xs text-stone-500 mt-0.5">
+                Re-take the 5-step setup quiz to refresh your goal, diet, and workout plan.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onRetakeOnboarding}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-emerald-200 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold cursor-pointer shrink-0"
+            >
+              <Sparkles className="w-3.5 h-3.5" /> Re-take Quiz
             </button>
           </div>
 
