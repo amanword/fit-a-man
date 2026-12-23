@@ -154,58 +154,57 @@ export const LoginView: React.FC<LoginViewProps> = ({ onAuthenticated }) => {
   };
 
   return (
-    <div className="min-h-screen bg-stone-50 flex items-center justify-center p-4 sm:p-6 lg:p-10">
-      <div className="w-full max-w-5xl bg-white rounded-3xl border border-stone-200/80 shadow-xl shadow-stone-900/5 overflow-hidden grid grid-cols-1 lg:grid-cols-12 animate-fade-in-up">
-        {/* Left Branded Panel */}
-        <div className="lg:col-span-6 bg-gradient-to-br from-stone-950 via-stone-900 to-emerald-950 text-white p-8 sm:p-10 flex flex-col justify-between gap-8 relative overflow-hidden">
-          <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-teal-500/15 blur-3xl pointer-events-none" />
+    <div className="min-h-screen w-full bg-white grid grid-cols-1 lg:grid-cols-12 animate-fade-in-up">
+      {/* Left Branded Panel — Full-height half-screen on laptop/desktop */}
+      <div className="lg:col-span-6 bg-gradient-to-br from-stone-950 via-stone-900 to-emerald-950 text-white p-7 sm:p-10 lg:p-14 xl:p-16 flex flex-col justify-between gap-8 relative overflow-hidden">
+        <div className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-teal-500/15 blur-3xl pointer-events-none" />
 
-          <div className="relative z-10 space-y-6">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-stone-950 font-display font-bold text-lg shadow-lg shadow-emerald-500/20">
-                FA
+        <div className="relative z-10 space-y-6 max-w-xl">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-stone-950 font-display font-bold text-lg shadow-lg shadow-emerald-500/20">
+              FA
+            </div>
+            <div>
+              <div className="font-display font-bold text-xl tracking-tight leading-none">
+                Fit-A-Man
               </div>
-              <div>
-                <div className="font-display font-bold text-xl tracking-tight leading-none">
-                  Fit-A-Man
-                </div>
-                <div className="text-xs text-emerald-300/90 mt-1">
-                  Your Daily Fitness Companion
-                </div>
+              <div className="text-xs text-emerald-300/90 mt-1">
+                Your Daily Fitness Companion
               </div>
             </div>
-
-            <div className="space-y-3 pt-2">
-              <h1 className="font-display font-bold text-3xl sm:text-4xl leading-tight">
-                Train smarter. Eat better. Track everything.
-              </h1>
-              <p className="text-sm text-stone-300 leading-relaxed max-w-md">
-                Sign in to unlock your personalized calorie and water tracker, goal-based meal prep recipes, gym workout splits, and machine photo identifier.
-              </p>
-            </div>
-
-            <ul className="space-y-3 pt-2">
-              {HIGHLIGHTS.map(({ icon: Icon, label }) => (
-                <li key={label} className="flex items-center gap-3 text-sm text-stone-200">
-                  <span className="w-8 h-8 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center text-emerald-300 shrink-0">
-                    <Icon className="w-4 h-4" />
-                  </span>
-                  <span>{label}</span>
-                </li>
-              ))}
-            </ul>
           </div>
 
-          <div className="relative z-10 pt-4 border-t border-white/10 flex items-center gap-2 text-xs text-stone-400">
-            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>Demo login & local storage only — no external account required.</span>
+          <div className="space-y-3 pt-2 lg:pt-6">
+            <h1 className="font-display font-bold text-3xl sm:text-4xl xl:text-5xl leading-tight">
+              Train smarter. Eat better. Track everything.
+            </h1>
+            <p className="text-sm sm:text-base text-stone-300 leading-relaxed">
+              Sign in to unlock your personalized calorie and water tracker, goal-based meal prep recipes, gym workout splits, fitness squad, and machine photo identifier.
+            </p>
           </div>
+
+          <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 pt-2">
+            {HIGHLIGHTS.map(({ icon: Icon, label }) => (
+              <li key={label} className="flex items-center gap-3 text-sm text-stone-200">
+                <span className="w-8 h-8 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center text-emerald-300 shrink-0">
+                  <Icon className="w-4 h-4" />
+                </span>
+                <span>{label}</span>
+              </li>
+            ))}
+          </ul>
         </div>
 
-        {/* Right Form Panel */}
-        <div className="lg:col-span-6 p-7 sm:p-10 flex flex-col justify-center">
-          <div className="max-w-md w-full mx-auto space-y-6">
+        <div className="relative z-10 pt-4 border-t border-white/10 flex items-center gap-2 text-xs text-stone-400">
+          <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>Demo login &amp; local storage only — no external account required.</span>
+        </div>
+      </div>
+
+      {/* Right Form Panel — Full-height centered form on laptop/desktop */}
+      <div className="lg:col-span-6 p-6 sm:p-10 lg:p-14 xl:p-16 flex flex-col justify-center bg-stone-50/40">
+        <div className="max-w-md w-full mx-auto space-y-6">
             {/* Mode Switcher */}
             <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-stone-100">
               <button
@@ -399,14 +398,13 @@ export const LoginView: React.FC<LoginViewProps> = ({ onAuthenticated }) => {
                   {DEMO_ACCOUNT.email} &nbsp;•&nbsp; {DEMO_ACCOUNT.password}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={handleUseDemo}
-                className="px-3 py-1.5 rounded-lg bg-white border border-emerald-200 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 text-emerald-800 text-xs font-semibold transition-colors cursor-pointer shrink-0"
-              >
-                Auto-fill
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleUseDemo}
+              className="px-3 py-1.5 rounded-lg bg-white border border-emerald-200 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 text-emerald-800 text-xs font-semibold transition-colors cursor-pointer shrink-0"
+            >
+              Auto-fill
+            </button>
           </div>
         </div>
       </div>

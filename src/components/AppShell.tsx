@@ -125,10 +125,10 @@ export const AppShell: React.FC<AppShellProps> = ({
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 lg:pl-64 flex flex-col min-h-screen">
+      <div className="flex-1 lg:pl-64 flex flex-col min-h-screen min-w-0 w-full">
         {/* Top Bar */}
-        <header className="sticky top-0 z-20 bg-stone-50/90 backdrop-blur-md border-b border-stone-200/70">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 bg-stone-50/90 backdrop-blur-md border-b border-stone-200/70 w-full">
+          <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 h-16 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <div className="lg:hidden w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white font-display font-bold text-sm shrink-0">
                 FA
@@ -171,14 +171,14 @@ export const AppShell: React.FC<AppShellProps> = ({
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-10">
+        <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-6 pb-24 lg:pb-10">
           {children}
         </main>
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-stone-200">
-        <div className="grid grid-cols-8 h-16 px-0.5">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-stone-200 pb-[env(safe-area-inset-bottom)]">
+        <div className="flex items-center justify-between overflow-x-auto no-scrollbar h-16 px-1.5 gap-0.5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -186,8 +186,10 @@ export const AppShell: React.FC<AppShellProps> = ({
               <button
                 key={item.id}
                 onClick={() => onTabChange(item.id)}
-                className={`flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors cursor-pointer ${
-                  active ? 'text-emerald-600' : 'text-stone-400 hover:text-stone-600'
+                className={`flex flex-col items-center justify-center gap-1 min-w-[58px] flex-1 py-1.5 rounded-xl text-[10px] font-medium transition-colors cursor-pointer shrink-0 ${
+                  active
+                    ? 'text-emerald-600 bg-emerald-50/70 font-semibold'
+                    : 'text-stone-400 hover:text-stone-600'
                 }`}
               >
                 <Icon className="w-5 h-5" />

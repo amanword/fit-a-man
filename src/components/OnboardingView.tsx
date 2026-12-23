@@ -86,13 +86,84 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
   };
 
   const progressPct = Math.round((step / TOTAL_STEPS) * 100);
+  const STEP_LABELS = [
+    'Fitness Goal',
+    'Body Details',
+    'Activity & Gym Level',
+    'Veg / Non-Veg Diet',
+    'Your Custom Plan',
+  ];
 
   return (
-    <div className="min-h-screen bg-stone-50 flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-2xl bg-white rounded-3xl border border-stone-200/80 shadow-xl shadow-stone-900/5 overflow-hidden animate-fade-in-up">
-        {/* Top Header & Progress */}
-        <div className="px-6 sm:px-8 pt-6 pb-5 border-b border-stone-100">
-          <div className="flex items-center justify-between gap-3 mb-4">
+    <div className="min-h-screen w-full bg-white grid grid-cols-1 lg:grid-cols-12 animate-fade-in-up">
+      {/* Desktop Left Progress Sidebar */}
+      <aside className="hidden lg:flex lg:col-span-4 xl:col-span-4 bg-gradient-to-br from-stone-950 via-stone-900 to-emerald-950 text-white p-10 xl:p-12 flex-col justify-between relative overflow-hidden">
+        <div className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
+        <div className="relative z-10 space-y-8">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-stone-950 font-display font-bold text-base">
+              FA
+            </div>
+            <div>
+              <div className="font-display font-bold text-lg leading-none">Fit-A-Man</div>
+              <div className="text-xs text-emerald-300/90 mt-1">Personalized Setup</div>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <h2 className="font-display font-bold text-2xl leading-snug">
+              Let&apos;s tailor your fitness plan, {draft.name || 'friend'}
+            </h2>
+            <p className="text-xs text-stone-300 leading-relaxed">
+              Answer 5 quick questions so we can calculate your exact calories, water goal, Veg/Non-Veg meals, and gym routine.
+            </p>
+          </div>
+
+          <ol className="space-y-3 pt-2">
+            {STEP_LABELS.map((label, idx) => {
+              const stepNum = idx + 1;
+              const isDone = step > stepNum;
+              const isCurrent = step === stepNum;
+              return (
+                <li key={label} className="flex items-center gap-3 text-sm">
+                  <span
+                    className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                      isDone
+                        ? 'bg-emerald-500 text-stone-950'
+                        : isCurrent
+                        ? 'bg-white text-stone-950'
+                        : 'bg-white/10 text-stone-400'
+                    }`}
+                  >
+                    {isDone ? <CheckCircle2 className="w-4 h-4" /> : stepNum}
+                  </span>
+                  <span
+                    className={
+                      isCurrent
+                        ? 'font-semibold text-white'
+                        : isDone
+                        ? 'text-emerald-300'
+                        : 'text-stone-400'
+                    }
+                  >
+                    {label}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+
+        <div className="relative z-10 text-xs text-stone-400">
+          Step {step} of {TOTAL_STEPS} • {progressPct}% complete
+        </div>
+      </aside>
+
+      {/* Main Question Area */}
+      <div className="lg:col-span-8 xl:col-span-8 flex flex-col justify-between min-h-screen bg-stone-50/50">
+        {/* Mobile Top Progress Header */}
+        <div className="lg:hidden px-5 pt-5 pb-4 bg-white border-b border-stone-100">
+          <div className="flex items-center justify-between gap-3 mb-3">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white font-display font-bold text-sm">
                 FA
@@ -102,7 +173,7 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
                   Personalize Fit-A-Man
                 </div>
                 <div className="text-xs text-stone-500">
-                  Hi {draft.name || 'there'}! Question {step} of {TOTAL_STEPS}
+                  Question {step} of {TOTAL_STEPS}
                 </div>
               </div>
             </div>
@@ -119,7 +190,8 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
         </div>
 
         {/* Step Content */}
-        <div className="p-6 sm:p-8 min-h-[360px] flex flex-col justify-between">
+        <div className="flex-1 flex flex-col justify-center p-5 sm:p-8 lg:p-14 xl:p-16">
+          <div className="w-full max-w-2xl mx-auto flex flex-col justify-between">
           {/* STEP 1: Goal */}
           {step === 1 && (
             <div className="space-y-5 animate-fade-in-up">
@@ -493,6 +565,7 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
                 </>
               )}
             </button>
+          </div>
           </div>
         </div>
       </div>
