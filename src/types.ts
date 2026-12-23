@@ -21,6 +21,7 @@ export type TabId =
   | 'meals'
   | 'workouts'
   | 'progress'
+  | 'squad'
   | 'scanner'
   | 'profile';
 
@@ -100,6 +101,52 @@ export interface GroceryItem {
   amount: string;
   recipeName: string;
   checked: boolean;
+}
+
+export interface SquadMemberStats {
+  email: string;
+  name: string;
+  goal: GoalType;
+  avatarColor: string;
+  caloriesEaten: number;
+  caloriesTarget: number;
+  proteinEaten: number;
+  proteinTarget: number;
+  waterMl: number;
+  waterTargetMl: number;
+  workoutDone: number;
+  workoutTotal: number;
+  streakDays: number;
+  lastUpdated: string;
+  isBot?: boolean;
+}
+
+export interface SquadMessage {
+  id: string;
+  senderEmail: string;
+  senderName: string;
+  text: string;
+  timestamp: string;
+  type: 'text' | 'nudge' | 'progress' | 'system';
+  progressSnapshot?: {
+    caloriesEaten: number;
+    caloriesTarget: number;
+    proteinEaten: number;
+    waterMl: number;
+    waterTargetMl: number;
+    workoutDone: number;
+    workoutTotal: number;
+  };
+}
+
+export interface Squad {
+  id: string;
+  code: string;
+  name: string;
+  weeklyChallenge: string;
+  createdAt: string;
+  members: SquadMemberStats[];
+  messages: SquadMessage[];
 }
 
 export interface Recipe {

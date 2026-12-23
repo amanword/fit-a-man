@@ -8,6 +8,7 @@ import { OnboardingView } from './components/OnboardingView';
 import { ProfileView } from './components/ProfileView';
 import { ProgressView } from './components/ProgressView';
 import { ScannerView } from './components/ScannerView';
+import { SquadView } from './components/SquadView';
 import { TrackerView } from './components/TrackerView';
 import { WorkoutsView } from './components/WorkoutsView';
 import { RECIPES } from './data/recipes';
@@ -25,6 +26,9 @@ import {
   MachineScanResult,
   Recipe,
   SetLogEntry,
+  Squad,
+  SquadMemberStats,
+  SquadMessage,
   TabId,
   UserProfile,
   WaterLogEntry,
@@ -41,6 +45,15 @@ import {
   shiftDateKey,
   uid,
 } from './utils/storage';
+import {
+  SQUADS_STORAGE_KEY,
+  createDemoSquad,
+  createNewSquad,
+  getSquadReplyForBot,
+  loadSquads,
+  pickAvatarColor,
+  saveSquads,
+} from './utils/squadStorage';
 
 const AUTH_STORAGE_KEY = 'fitaman_auth_user_v1';
 
@@ -151,10 +164,27 @@ export const App: React.FC = () => {
   const today = getTodayKey();
 
   const [authUser, setAuthUser] = useState<AuthUser | null>(loadInitialAuth);
-  const [activeTab, setActiveTab] = useState<TabId>('dashboard');
+  const [pendingJoinCode, setPendingJoinCode] = useState<string | null>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('join')?.trim().toUpperCase() || null;
+    } catch {
+      return null;
+    }
+  });
+  const [activeTab, setActiveTab] = useState<TabId>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('join') ? 'squad' : 'dashboard';
+    } catch {
+      return 'dashboard';
+    }
+  });
   const [trackerDate, setTrackerDate] = useState<string>(today);
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [allSquads, setAllSquads] = useState<Squad[]>(() => loadSquads());
+  const [activeSquadId, setActiveSquadId] = useState<string | null>(null);
 
   const initialData = useMemo(
     () =>
@@ -233,6 +263,25 @@ export const App: React.FC = () => {
     if (!authUser) return;
     saveToStorage(userStorageKey(authUser.email, 'scans'), scanHistory);
   }, [authUser, scanHistory]);
+
+  // Cross-tab live sync for Fitness Squads
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === SQUADS_STORAGE_KEY) {
+        setAllSquads(loadSquads());
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  const updateSquads = (updater: (prev: Squad[]) => Squad[]) => {
+    setAllSquads((prev) => {
+      const next = updater(prev);
+      saveSquads(next);
+      return next;
+    });
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -344,6 +393,296 @@ export const App: React.FC = () => {
     () => pickRecommendedSplit(WORKOUT_SPLITS, profile.goal, profile.experienceLevel),
     [profile.goal, profile.experienceLevel]
   );
+
+  // Current user's live squad stats snapshot
+  const currentSquadStats: SquadMemberStats | null = useMemo(() => {
+    if (!authUser) return null;
+    const caloriesEaten = todayFoods.reduce((s, f) => s + f.calories, 0);
+    const proteinEaten = todayFoods.reduce((s, f) => s + f.protein, 0);
+    const waterMl = todayWater.reduce((s, w) => s + w.amountMl, 0);
+    const todayWorkout = recommendedSplit.days[0];
+    const workoutTotal = todayWorkout.exerciseIds.length;
+    const workoutDone = todayWorkout.exerciseIds.filter((id) =>
+      completedToday.includes(id)
+    ).length;
+
+    const activeDates = new Set<string>();
+    foodLogs.forEach((f) => activeDates.add(f.date));
+    waterLogs.forEach((w) => activeDates.add(w.date));
+    Object.entries(completedByDate).forEach(([d, ids]) => {
+      if (ids.length > 0) activeDates.add(d);
+    });
+    let streak = 0;
+    let cursor = activeDates.has(today) ? today : shiftDateKey(today, -1);
+    while (activeDates.has(cursor) && streak < 365) {
+      streak++;
+      cursor = shiftDateKey(cursor, -1);
+    }
+
+    return {
+      email: authUser.email,
+      name: profile.name,
+      goal: profile.goal,
+      avatarColor: pickAvatarColor(authUser.email),
+      caloriesEaten,
+      caloriesTarget: targets.calories,
+      proteinEaten,
+      proteinTarget: targets.protein,
+      waterMl,
+      waterTargetMl: targets.waterMl,
+      workoutDone,
+      workoutTotal,
+      streakDays: streak,
+      lastUpdated: 'just now',
+    };
+  }, [
+    authUser,
+    profile.name,
+    profile.goal,
+    todayFoods,
+    todayWater,
+    recommendedSplit,
+    completedToday,
+    targets,
+    foodLogs,
+    waterLogs,
+    completedByDate,
+    today,
+  ]);
+
+  // Keep user's live stats synced into every squad they belong to
+  useEffect(() => {
+    if (!currentSquadStats) return;
+    setAllSquads((prev) => {
+      let changed = false;
+      const next = prev.map((sq) => {
+        const idx = sq.members.findIndex(
+          (m) => m.email.toLowerCase() === currentSquadStats.email.toLowerCase()
+        );
+        if (idx === -1) return sq;
+        const existing = sq.members[idx];
+        if (
+          existing.name === currentSquadStats.name &&
+          existing.goal === currentSquadStats.goal &&
+          existing.caloriesEaten === currentSquadStats.caloriesEaten &&
+          existing.caloriesTarget === currentSquadStats.caloriesTarget &&
+          existing.proteinEaten === currentSquadStats.proteinEaten &&
+          existing.waterMl === currentSquadStats.waterMl &&
+          existing.waterTargetMl === currentSquadStats.waterTargetMl &&
+          existing.workoutDone === currentSquadStats.workoutDone &&
+          existing.workoutTotal === currentSquadStats.workoutTotal &&
+          existing.streakDays === currentSquadStats.streakDays
+        ) {
+          return sq;
+        }
+        changed = true;
+        const members = [...sq.members];
+        members[idx] = currentSquadStats;
+        return { ...sq, members };
+      });
+      if (changed) {
+        saveSquads(next);
+        return next;
+      }
+      return prev;
+    });
+  }, [currentSquadStats]);
+
+  const mySquads = useMemo(() => {
+    if (!authUser) return [];
+    const emailLower = authUser.email.toLowerCase();
+    return allSquads.filter((sq) =>
+      sq.members.some((m) => m.email.toLowerCase() === emailLower)
+    );
+  }, [allSquads, authUser]);
+
+  const handleCreateSquad = (name: string, challenge: string) => {
+    if (!currentSquadStats) return;
+    const created = createNewSquad(name, challenge, currentSquadStats);
+    updateSquads((prev) => [created, ...prev]);
+    setActiveSquadId(created.id);
+    showToast(`Created squad "${created.name}" (Code: ${created.code})`);
+  };
+
+  const handleJoinSquad = (code: string): { ok: boolean; error?: string } => {
+    if (!currentSquadStats) return { ok: false, error: 'Please sign in first.' };
+    const normalized = code.trim().toUpperCase();
+    const target = allSquads.find((s) => s.code.toUpperCase() === normalized);
+    if (!target) {
+      if (normalized === 'IRON24') {
+        handleJoinDemoSquad();
+        return { ok: true };
+      }
+      return {
+        ok: false,
+        error: `No squad found with code "${normalized}". Ask your friend for their code, or try IRON24 for the demo squad.`,
+      };
+    }
+    const alreadyMember = target.members.some(
+      (m) => m.email.toLowerCase() === currentSquadStats.email.toLowerCase()
+    );
+    if (!alreadyMember) {
+      const joinMsg: SquadMessage = {
+        id: uid('msg'),
+        senderEmail: 'system',
+        senderName: 'Fit-A-Man',
+        text: `${currentSquadStats.name} joined the squad!`,
+        timestamp: getCurrentTimeLabel(),
+        type: 'system',
+      };
+      updateSquads((prev) =>
+        prev.map((sq) =>
+          sq.id === target.id
+            ? {
+                ...sq,
+                members: [...sq.members, currentSquadStats],
+                messages: [...sq.messages, joinMsg],
+              }
+            : sq
+        )
+      );
+    }
+    setActiveSquadId(target.id);
+    setPendingJoinCode(null);
+    showToast(`Joined "${target.name}"!`);
+    return { ok: true };
+  };
+
+  const handleJoinDemoSquad = () => {
+    if (!currentSquadStats) return;
+    const existingDemo = allSquads.find((s) => s.code === 'IRON24');
+    if (existingDemo) {
+      const already = existingDemo.members.some(
+        (m) => m.email.toLowerCase() === currentSquadStats.email.toLowerCase()
+      );
+      if (!already) {
+        updateSquads((prev) =>
+          prev.map((sq) =>
+            sq.id === existingDemo.id
+              ? { ...sq, members: [currentSquadStats, ...sq.members] }
+              : sq
+          )
+        );
+      }
+      setActiveSquadId(existingDemo.id);
+      showToast('Joined Morning Iron Crew!');
+      return;
+    }
+    const demo = createDemoSquad(currentSquadStats);
+    updateSquads((prev) => [demo, ...prev]);
+    setActiveSquadId(demo.id);
+    showToast('Joined 3-Friend Demo Squad!');
+  };
+
+  const handleLeaveSquad = (squadId: string) => {
+    if (!authUser) return;
+    const emailLower = authUser.email.toLowerCase();
+    updateSquads((prev) =>
+      prev
+        .map((sq) =>
+          sq.id === squadId
+            ? {
+                ...sq,
+                members: sq.members.filter(
+                  (m) => m.email.toLowerCase() !== emailLower
+                ),
+              }
+            : sq
+        )
+        .filter((sq) => sq.members.length > 0)
+    );
+    setActiveSquadId(null);
+    showToast('Left squad');
+  };
+
+  const handleSendSquadMessage = (squadId: string, text: string) => {
+    if (!currentSquadStats) return;
+    const msg: SquadMessage = {
+      id: uid('msg'),
+      senderEmail: currentSquadStats.email,
+      senderName: currentSquadStats.name,
+      text,
+      timestamp: getCurrentTimeLabel(),
+      type: 'text',
+    };
+    updateSquads((prev) =>
+      prev.map((sq) =>
+        sq.id === squadId ? { ...sq, messages: [...sq.messages, msg] } : sq
+      )
+    );
+  };
+
+  const handleShareSquadProgress = (squadId: string) => {
+    if (!currentSquadStats) return;
+    const msg: SquadMessage = {
+      id: uid('msg'),
+      senderEmail: currentSquadStats.email,
+      senderName: currentSquadStats.name,
+      text: `Today's check-in from ${currentSquadStats.name} 💪`,
+      timestamp: getCurrentTimeLabel(),
+      type: 'progress',
+      progressSnapshot: {
+        caloriesEaten: currentSquadStats.caloriesEaten,
+        caloriesTarget: currentSquadStats.caloriesTarget,
+        proteinEaten: currentSquadStats.proteinEaten,
+        waterMl: currentSquadStats.waterMl,
+        waterTargetMl: currentSquadStats.waterTargetMl,
+        workoutDone: currentSquadStats.workoutDone,
+        workoutTotal: currentSquadStats.workoutTotal,
+      },
+    };
+    updateSquads((prev) =>
+      prev.map((sq) =>
+        sq.id === squadId ? { ...sq, messages: [...sq.messages, msg] } : sq
+      )
+    );
+    showToast('Shared your live stats to Squad Chat!');
+  };
+
+  const handleNudgeFriend = (
+    squadId: string,
+    friend: SquadMemberStats,
+    action: 'nudge' | 'cheer'
+  ) => {
+    if (!currentSquadStats) return;
+    const text =
+      action === 'cheer'
+        ? `🔥 ${currentSquadStats.name} cheered ${friend.name}: "Crushing it today, keep going!"`
+        : `💪 ${currentSquadStats.name} nudged ${friend.name}: "Time to hydrate & finish today's goal!"`;
+
+    const msg: SquadMessage = {
+      id: uid('msg'),
+      senderEmail: currentSquadStats.email,
+      senderName: currentSquadStats.name,
+      text,
+      timestamp: getCurrentTimeLabel(),
+      type: 'nudge',
+    };
+    updateSquads((prev) =>
+      prev.map((sq) =>
+        sq.id === squadId ? { ...sq, messages: [...sq.messages, msg] } : sq
+      )
+    );
+    showToast(action === 'cheer' ? `Cheered ${friend.name}!` : `Nudged ${friend.name}!`);
+
+    if (friend.isBot) {
+      window.setTimeout(() => {
+        const reply: SquadMessage = {
+          id: uid('msg'),
+          senderEmail: friend.email,
+          senderName: friend.name,
+          text: getSquadReplyForBot(friend.name, currentSquadStats.name, action),
+          timestamp: getCurrentTimeLabel(),
+          type: 'text',
+        };
+        updateSquads((prev) =>
+          prev.map((sq) =>
+            sq.id === squadId ? { ...sq, messages: [...sq.messages, reply] } : sq
+          )
+        );
+      }, 1100);
+    }
+  };
 
   const handleAddFood = (
     entry: Omit<FoodLogEntry, 'id' | 'date' | 'time'>,
@@ -655,6 +994,23 @@ export const App: React.FC = () => {
           onAddWeight={handleAddWeight}
           onDeleteWeight={handleDeleteWeight}
           onUpdateTargetWeight={handleUpdateTargetWeight}
+        />
+      )}
+
+      {activeTab === 'squad' && currentSquadStats && (
+        <SquadView
+          currentUser={currentSquadStats}
+          squads={mySquads}
+          activeSquadId={activeSquadId}
+          pendingJoinCode={pendingJoinCode}
+          onSelectSquad={setActiveSquadId}
+          onCreateSquad={handleCreateSquad}
+          onJoinSquad={handleJoinSquad}
+          onJoinDemoSquad={handleJoinDemoSquad}
+          onLeaveSquad={handleLeaveSquad}
+          onSendMessage={handleSendSquadMessage}
+          onShareProgress={handleShareSquadProgress}
+          onNudgeFriend={handleNudgeFriend}
         />
       )}
 
